@@ -1,6 +1,0 @@
-.flappy-card{border-top:1px solid #403f3f;padding-top:32px;background:transparent;color:#fffdf9}
-.game-top{display:flex;gap:40px;margin:0 0 18px;border-bottom:1px solid #403f3f;padding-bottom:18px}.game-top div{display:grid;gap:3px}.game-top span{color:#6f879c;font-size:12px;text-transform:uppercase;letter-spacing:.1em}.game-top strong{font-size:22px;font-weight:400}
-.flappy-board{display:block;width:100%;padding:0;border:1px solid #403f3f;background:#101010;overflow:hidden}.flappy-board canvas{display:block;width:100%;height:auto}
-.game-hint{margin-top:14px;color:#6f879c;font-size:14px;line-height:1.5}.game-start{margin-top:18px;border:1px solid #fffdf9;background:transparent;color:#fffdf9;padding:9px 15px;border-radius:5px}
-.game-start:hover{color:#6f879c;border-color:#6f879c}
-@media(max-width:560px){.game-top{gap:22px}.game-top strong{font-size:18px}}
