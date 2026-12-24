@@ -18,6 +18,7 @@
   <link rel="preload" href="assets/type/sans.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <script src="portfolio.js" defer></script>
+  <script src="flight.js" defer></script>
   <script src="orbit.js" defer></script>
 </head>
 <body>
@@ -70,14 +71,25 @@
       <div class="section-head">
         <h2 id="work-heading">Selected work<span>.</span></h2>
         <a class="text-link" href="https://github.com/Sweekar-m?tab=repositories" target="_blank" rel="noopener noreferrer">All repositories <svg class="icon small"><use href="#out"/></svg></a>
+        <div class="course" role="group" aria-label="Jump to project">
+          <svg aria-hidden="true" viewBox="0 0 300 48" fill="none">
+            <path d="M20 34C75 34 95 13 150 13S225 34 280 34" stroke="#ffffff66" stroke-dasharray="2 4"/>
+            <path class="trail" d="M20 34C75 34 95 13 150 13S225 34 280 34" stroke="currentColor" stroke-width="1.5" pathLength="1" stroke-dasharray="1"/>
+            <g class="craft"><path d="M-11 -6L11 0L-11 6L-6 0Z" fill="white" stroke="#101218" stroke-width="1.2"/></g>
+          </svg>
+          <a href="#soulos" aria-label="SoulOS" title="SoulOS"></a>
+          <a href="#knowledge" aria-label="Knowledge Base" title="Knowledge Base"></a>
+          <a href="#reel" aria-label="Reel Studio" title="Reel Studio"></a>
+        </div>
       </div>
       <div class="shelf">
-        <article>
+        <article id="soulos">
           <a class="project" href="https://github.com/Sweekar-m/SoulOS">
             <div class="illustration"><img loading="lazy" src="assets/world1.webp" alt=""></div>
             <div class="category micro">01 &nbsp; / &nbsp; Desktop AI</div>
             <h3>SoulOS<svg class="icon"><use href="#out"/></svg></h3>
             <p>A desktop assistant that knows when to answer a question and when to take action.</p>
+            <span class="open-project">Explore project <svg class="icon"><use href="#out"/></svg></span>
           </a>
           <template>
             <p class="question">“How do I open this?” and “Open this” are two different requests.</p>
@@ -86,12 +98,13 @@
             <p class="stack">Tauri 2 · React · TypeScript · FastAPI</p>
           </template>
         </article>
-        <article>
+        <article id="knowledge">
           <a class="project" href="https://github.com/Sweekar-m/Knowledge_base">
             <div class="illustration"><img loading="lazy" src="assets/world2.webp" alt=""></div>
             <div class="category micro">02 &nbsp; / &nbsp; Developer tools</div>
             <h3>Knowledge Base<svg class="icon"><use href="#out"/></svg></h3>
             <p>Local code search that finds a function even when I’ve forgotten its name.</p>
+            <span class="open-project">Explore project <svg class="icon"><use href="#out"/></svg></span>
           </a>
           <template>
             <p class="question">Where did I put the code that handles sign-in?</p>
@@ -100,12 +113,13 @@
             <p class="stack">Python · SQLite · Vector search · Textual</p>
           </template>
         </article>
-        <article>
+        <article id="reel">
           <a class="project" href="https://github.com/Sweekar-m/prompt_reel">
             <div class="illustration"><img loading="lazy" src="assets/world3.webp" alt=""></div>
             <div class="category micro">03 &nbsp; / &nbsp; Creative tools</div>
             <h3>Reel Studio<svg class="icon"><use href="#out"/></svg></h3>
             <p>A video studio that turns programming concepts into narrated animations.</p>
+            <span class="open-project">Explore project <svg class="icon"><use href="#out"/></svg></span>
           </a>
           <template>
             <p class="question">What would a sorting algorithm look like in a short film?</p>

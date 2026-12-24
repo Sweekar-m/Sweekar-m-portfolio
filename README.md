@@ -18,6 +18,7 @@ Open http://localhost:8000. Vercel builds the same static directory on pushes to
 ## Project map
 
 - `index.html` contains the three project stories, source links, experience and contact details.
+- `flight.js` maps the native scroll position to camera moves, the orbital route and the final horizon. Each project has its own anchor. Short landscape screens and visitors who prefer reduced motion get the compact gallery.
 - `orbit.js` uses a seeded noise texture, ray–sphere intersections and a tilted orbital plane to render the planets. The animation pauses offscreen and honours reduced motion.
 - `assets/world*.webp` are static renders of the same shader used for project images and browsers without WebGL 2.
 - `portfolio.js` handles navigation, project dialogs, pointer tilt, the Bengaluru clock and email copying.

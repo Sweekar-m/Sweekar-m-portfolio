@@ -899,3 +899,371 @@ dialog::backdrop {
     gap: 5px;
   }
 }
+
+/* A single camera stays behind the scrollable document. Without motion or
+   scripting the original linked project gallery remains in the normal flow. */
+.course,
+.open-project,
+.still {
+  display: none;
+}
+.travelling {
+  isolation: isolate;
+}
+.travelling #home {
+  isolation: auto;
+  overflow: visible;
+}
+.travelling #universe {
+  position: fixed;
+  inset: 0;
+  height: 100svh;
+  z-index: -2;
+  background: none;
+  mask-image: none !important;
+}
+.travelling #universe:not(.live) .still {
+  display: block;
+  position: absolute;
+  inset: 0;
+  background: no-repeat center / min(100vw, 160svh) auto;
+  mask-image: radial-gradient(ellipse min(50vw, 80svh) min(31.25vw, 50svh) at center, black 65%, transparent);
+}
+.travelling #home:after {
+  position: fixed;
+  height: 100svh;
+  background: linear-gradient(0deg, #060608e0, transparent 12%, transparent 88%, #06060877);
+}
+.travelling #home .hud,
+.travelling #home .intro {
+  opacity: calc(1 - var(--away, 0));
+}
+.travelling #home .intro {
+  transform: translateY(calc(var(--away, 0) * -32px));
+}
+.travelling #work {
+  position: relative;
+  padding: 0;
+  border: 0;
+  pointer-events: none;
+}
+.travelling #work > .kicker,
+.travelling .project .illustration,
+.travelling .project h3 svg {
+  display: none;
+}
+.travelling .section-head {
+  position: sticky;
+  top: 0;
+  margin: 0 0 -96px;
+  height: 96px;
+  z-index: 3;
+  padding: 0 var(--edge);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(#060608d9, transparent);
+}
+.travelling .section-head h2 {
+  font-size: clamp(23px, 2vw, 36px);
+  margin: 0;
+  letter-spacing: -0.045em;
+}
+.travelling .section-head a {
+  pointer-events: auto;
+}
+.travelling .course {
+  display: block;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: clamp(235px, 24vw, 380px);
+  color: var(--accent);
+}
+.course svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.course a {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  top: 70.833%;
+  left: 6.6667%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+}
+.course a:nth-of-type(2) {
+  left: 50%;
+  top: 27.083%;
+}
+.course a:last-child {
+  left: 93.333%;
+}
+.course a:after {
+  content: '';
+  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+  background: var(--bg);
+  border: 1px solid #ffffffb3;
+  box-shadow: 0 0 0 4px #ffffff12;
+}
+.course a[aria-current]:after {
+  background: transparent;
+  width: 24px;
+  height: 24px;
+  border-color: currentColor;
+  box-shadow: 0 0 16px currentColor;
+}
+.course a:hover:after {
+  border-color: currentColor;
+  box-shadow: 0 0 12px currentColor;
+}
+.travelling .shelf {
+  display: block;
+  perspective: none;
+}
+.travelling article {
+  display: flex;
+  align-items: center;
+  height: 100svh;
+  padding-inline: 7.6vw;
+  justify-content: flex-end;
+}
+.travelling article:nth-child(2) {
+  justify-content: flex-start;
+}
+.travelling .project {
+  width: 38vw;
+  opacity: var(--show, 1);
+  transform: translateY(var(--shift, 0));
+  pointer-events: auto;
+  text-shadow:
+    0 2px 20px #060608,
+    0 0 50px #060608;
+}
+.travelling .project:focus-visible {
+  opacity: 1;
+}
+.travelling .category {
+  font-size: clamp(11px, 0.92vw, 16px);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.travelling .category:before {
+  content: '';
+  width: 32px;
+  height: 2px;
+  background: currentColor;
+}
+.travelling .project h3 {
+  font-size: clamp(56px, 6.7vw, 145px);
+  margin: 0.24em 0;
+  line-height: 0.97;
+  letter-spacing: -0.07em;
+  transition: color 0.25s;
+}
+.travelling .project p {
+  font-size: clamp(18px, 1.5vw, 30px);
+  line-height: 1.5;
+  max-width: 32ch;
+  color: #d4d4db;
+}
+.travelling .open-project {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.4em;
+  margin-top: 2em;
+  text-shadow: none;
+  font-weight: 700;
+  background: var(--accent);
+  color: #09090b;
+  padding: 0.9em 1.45em;
+  border-radius: 40px;
+  letter-spacing: -0.025em;
+}
+.open-project svg {
+  transition: transform 0.3s;
+}
+.project:hover .open-project svg {
+  transform: translate(3px, -3px);
+}
+.travelling #about {
+  position: relative;
+  border: 0;
+  background: linear-gradient(transparent, var(--bg) 24%);
+}
+.travelling .bio,
+.travelling .timeline {
+  transform: translateY(calc((1 - var(--reveal, 1)) * 55px));
+}
+.travelling .timeline {
+  transform: translateY(calc((1 - var(--reveal, 1)) * 110px));
+}
+.travelling #contact:before {
+  transform: translateY(calc((1 - var(--rise, 1)) * 36%)) scale(calc(1.2 - 0.2 * var(--rise, 1)));
+}
+@media (max-width: 740px), (max-aspect-ratio: 9/10) {
+  .travelling #universe:not(.live) .still {
+    background-size: min(165vw, 99svh) auto;
+    mask-image: radial-gradient(ellipse 64vw min(51vw, 31svh) at center, black 65%, transparent);
+  }
+  .travelling #home:after {
+    background: linear-gradient(
+      0deg,
+      #060608dc,
+      transparent 13%,
+      transparent 48%,
+      #060608b3 67%,
+      #060608 100%
+    );
+  }
+  .travelling .section-head {
+    margin-bottom: -74px;
+    height: 74px;
+  }
+  .travelling .section-head h2 {
+    font-size: clamp(19px, 5vw, 28px);
+  }
+  .travelling .course {
+    width: 37vw;
+    left: auto;
+    right: var(--edge);
+    transform: translateY(-50%);
+  }
+  .travelling .section-head .text-link {
+    position: absolute;
+    right: var(--edge);
+    top: calc(100svh - 54px);
+    padding: 10px 0;
+    font-size: 13px;
+  }
+  .travelling article {
+    padding: 0 4vw;
+    align-items: flex-start;
+  }
+  .travelling .project {
+    width: 100%;
+    text-align: center;
+    margin-top: clamp(82px, 13svh, 160px);
+  }
+  .travelling .category {
+    justify-content: center;
+    font-size: 10px;
+  }
+  .travelling .category:before {
+    display: none;
+  }
+  .travelling .project h3 {
+    display: block;
+    font-size: min(11.6vw, 7.6svh);
+  }
+  .travelling .project p {
+    font-size: clamp(16px, 2.16svh, 21px);
+    margin: auto;
+    max-width: 34ch;
+    text-wrap: balance;
+  }
+  .travelling .open-project {
+    margin-top: 1.2em;
+    padding: 0.8em 1.3em;
+    font-size: 14px;
+  }
+}
+@media (max-height: 700px) and (max-width: 740px) {
+  .travelling .project {
+    margin-top: 74px;
+  }
+  .travelling .project h3 {
+    font-size: min(10.5vw, 6.4svh);
+  }
+  .travelling .project p {
+    font-size: 15px;
+    line-height: 1.4;
+  }
+  .travelling .open-project {
+    margin-top: 0.8em;
+  }
+}
+
+.travelling #home {
+  pointer-events: none;
+}
+.travelling #home header,
+.travelling #universe {
+  pointer-events: auto;
+}
+.travelling #home.passed .intro a,
+.travelling .passing .project {
+  pointer-events: none;
+}
+.travelling #universe.live .still {
+  display: none;
+}
+.travelling #about dl {
+  position: relative;
+  padding-left: 24px;
+}
+.travelling #about dl:before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 3px;
+  width: 1px;
+  height: 100%;
+  transform-origin: top;
+  background: linear-gradient(var(--accent), #ff713926);
+  transform: scaleY(var(--reveal, 0));
+}
+.travelling #about dl > div:before {
+  content: '';
+  position: absolute;
+  left: -24px;
+  top: 32px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 14px #ff713991;
+}
+.travelling #about dl > div {
+  opacity: clamp(0.2, calc(var(--reveal, 1) * 3 - var(--delay, 0)), 1);
+}
+.travelling #about dl > div:nth-child(2) {
+  --delay: 1;
+}
+.travelling #about dl > div:nth-child(3) {
+  --delay: 2;
+}
+@media (max-height: 680px) and (max-width: 740px) {
+  .travelling .intro {
+    top: 78px;
+  }
+  .travelling .intro h1 {
+    font-size: min(14vw, 56px);
+  }
+  .travelling #home {
+    min-height: 100svh;
+  }
+  .travelling .hud {
+    bottom: 10px;
+  }
+  .travelling .intro .lede {
+    font-size: 15px;
+  }
+}
+@media (max-width: 740px) {
+  .travelling #home {
+    min-height: 100svh;
+  }
+}
+@media (min-width: 741px) and (min-aspect-ratio: 2/1) {
+  .travelling .project h3 { font-size: 11svh; }
+  .travelling .project p { font-size: 3svh; }
+}

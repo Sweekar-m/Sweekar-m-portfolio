@@ -4,7 +4,7 @@ import { Script } from 'node:vm';
 import assert from 'node:assert/strict';
 
 process.chdir(fileURLToPath(new URL('.', import.meta.url)));
-const scripts = ['orbit.js', 'portfolio.js'];
+const scripts = ['orbit.js', 'portfolio.js', 'flight.js'];
 const publish = ['index.html', 'mark.svg', 'style.css', 'assets', ...scripts];
 const html = await readFile('index.html', 'utf8');
 const css = await readFile('style.css', 'utf8');

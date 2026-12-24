@@ -20,6 +20,8 @@
     document.querySelector('#home').style.setProperty('--accent', palettes[index].accent);
     controls.querySelector('b').textContent = '0' + (index + 1);
     controls.style.setProperty('--progress', (100 * (index + 1)) / 3 + '%');
+    flight.manual = index;
+    flight.update();
     refresh(true);
   }
   controls.hidden = false;
@@ -29,6 +31,7 @@
     stage.classList.remove('live');
     drag.hidden = true;
     canvas.hidden = true;
+    flight.update();
     refresh = () => {};
   }
   const gl = canvas.getContext('webgl2', {
@@ -96,6 +99,8 @@
   precision highp float;
   uniform sampler2D field;
   uniform vec2 center,turn;
+  uniform vec3 skyFrame;
+  uniform float distanceFlown, warp, framing;
   uniform float radius,angle,incline,phase,variant;
   uniform vec3 hot,cold;
   out vec4 outputColor;
@@ -110,6 +115,15 @@
     float k=sat((h.a-threshold)/(1.-threshold));
     return k*k*(.85*exp(-d*d*295.)+.14*exp(-d*10.));
   }
+  // Two layers of fine dust stream past at different depths in transit.
+  float streak(vec2 p, float speed){
+    float d=length(p);
+    float ray=floor(atan(p.y,p.x)*120.);
+    vec2 data=tex(vec2((ray+.5)/512.,.37)).ba;
+    float line=abs(fract(atan(p.y,p.x)*120.)-.5);
+    float trail=fract(2.*data.x-distanceFlown*speed+d*.38);
+    return pow(sat(data.y+.17),7.)*exp(-line*16.-trail*10.)*smoothstep(.5,2.7,d);
+  }
   vec3 sky(vec2 p){
     vec2 q=rot(-.52)*p;
     vec2 v=tex(q*.18+.4).rg;
@@ -118,7 +132,9 @@
     float belt=exp(-1.25*abs(q.y+.14+(v.x-.5)*1.6));
     vec3 cloud=mix(cold,hot,.68*smoothstep(-.55,1.,q.y));
     vec3 col=vec3(.013,.015,.025)+cloud*fog*(.09+.28*belt);
-    float points=stars(p,14.,.51)+stars(p+5.,31.,.66)*.57+stars(p,47.,.56)*.24;
+    vec2 drift=vec2(.34,-.50)*distanceFlown;
+    float points=stars(p+drift,14.,.51)+stars(p+5.+.35*drift,31.,.66)*.57+stars(p+.14*drift,47.,.56)*.24;
+    if(warp>.001) col+=(hot+.6)*warp*(streak(p,1.26)+.7*streak(p*1.5,.79));
     col+=points*(.85+.36*cloud)*(.63+belt*.55);
     return col;
   }
@@ -204,17 +220,21 @@
     if(r<1.){
       col=surface(vec3(p,height),light,0.,0.);
     }else{
-      col=sky(p+.055*turn.y);
+      col=sky((gl_FragCoord.xy-skyFrame.xy)/skyFrame.z+.055*turn.y);
       col+=hot*(.022+pow(side,4.))*(.39*exp(-3.8*(r-1.))+1.8*exp(-65.*(r-1.)));
       col+=cold*.17*exp(-12.*(r-1.));
     }
     float flare=length(p-dawn);
     col+=(hot+.06)*(.34*exp(-3.*flare)+2.4*exp(-16.*flare));
     col+=hot*.32*exp(-abs(p.y-dawn.y)*170.-abs(p.x-dawn.x)*4.);
-    col=satellite(col,p-vec2(.94,1.00),.098,light);
+    vec2 moon=rot(distanceFlown*1.6)*vec2(.94,1.);
+    col=satellite(col,p-moon,.098,light);
     col=disc(col,p,r<1.?height:-8.,light);
-    col=satellite(col,p-vec2(-1.16,-.91),.145,light);
+    col=satellite(col,p-rot(-distanceFlown*2.3)*vec2(-1.16,-.91),.145,light);
     col+=.014*(grain(gl_FragCoord.xy)-.5);
+    // Dim only the far edge of the rings where they move under the type.
+    float curtain=smoothstep(.97,1.44,abs(p.x));
+    col*=1.-.8*curtain*framing;
     outputColor=vec4(col,1.);
   }`;
 
@@ -240,6 +260,10 @@
   const u = {};
   for (const name of [
     'center',
+    'skyFrame',
+    'distanceFlown',
+    'warp',
+    'framing',
     'radius',
     'turn',
     'phase',
@@ -278,23 +302,45 @@
   function resize() {
     const w = stage.clientWidth,
       h = stage.clientHeight;
-    const scale = Math.min(devicePixelRatio, 1.8, Math.sqrt(2100000 / (w * h)));
+    const scale = Math.min(devicePixelRatio, 1.8, Math.sqrt(1750000 / (w * h)));
     canvas.width = Math.round(w * scale);
     canvas.height = Math.round(h * scale);
     gl.viewport(0, 0, canvas.width, canvas.height);
-    const small = compact.matches;
-    gl.uniform2f(u.center, canvas.width * (small ? 0.5 : 0.749), canvas.height * (small ? 0.51 : 0.52));
-    gl.uniform1f(
-      u.radius,
-      small
-        ? Math.min(canvas.width * 0.32, canvas.height * 0.336)
-        : Math.min(canvas.width * 0.197, canvas.height * 0.327),
-    );
     refresh();
   }
+  function camera() {
+    const small = compact.matches;
+    const { width: w, height: h } = canvas;
+    const cx = small ? 0.5 : 0.749;
+    const cy = small ? 0.51 : 0.52;
+    const radius = small
+      ? Math.min(w * 0.32, h * (flight.enabled ? 0.195 : 0.336))
+      : Math.min(w * 0.197, h * 0.327);
+    const x = flight.enabled ? flight.x : cx;
+    const y = flight.enabled ? 1 - flight.y : cy;
+    const zoom = flight.enabled ? flight.zoom : 1;
+    gl.uniform2f(u.center, w * x, h * y);
+    gl.uniform1f(u.radius, radius * zoom);
+    gl.uniform3f(u.skyFrame, w * (cx + (x - cx) * 0.18), h * y, radius * (1 - 0.12 * flight.fly));
+    gl.uniform1f(u.distanceFlown, flight.travel || 0);
+    gl.uniform1f(u.warp, flight.fly * flight.fly);
+    gl.uniform1f(u.framing, small ? 0 : flight.mix * (1 - flight.fly));
+  }
+  function routeValue(start, prop, i) {
+    const w = flight.world,
+      from = Math.floor(w),
+      to = Math.min(2, from + 1);
+    const lo = palettes[from][prop],
+      hi = palettes[to][prop];
+    const a = i == null ? lo : lo[i],
+      b = i == null ? hi : hi[i];
+    return start + (a + (b - a) * (w - from) - start) * flight.mix;
+  }
+  const heat = new Float32Array(3),
+    shade = new Float32Array(3);
   function draw(now) {
     frame = 0;
-    if (!active || document.hidden || gl.isContextLost()) return;
+    if (!active || document.hidden || gl.isContextLost() || (flight.enabled && flight.exit >= 1)) return;
     const dt = Math.max(0, Math.min(0.07, (now - last) * 0.001));
     if (spin && !grab) {
       time += dt;
@@ -312,14 +358,22 @@
       hot[i] += (goal.hot[i] - hot[i]) * a;
       cold[i] += (goal.cold[i] - cold[i]) * a;
     }
-    gl.uniform3fv(u.hot, hot);
-    gl.uniform3fv(u.cold, cold);
-    gl.uniform1f(u.angle, slope + 0.11 * pitch + 0.025 * Math.sin(time * 0.28));
-    gl.uniform1f(u.incline, tilt + 0.11 * pitch);
+    camera();
+    for (let i = 0; i < 3; i++) {
+      heat[i] = routeValue(hot[i], 'hot', i);
+      shade[i] = routeValue(cold[i], 'cold', i);
+    }
+    gl.uniform3fv(u.hot, heat);
+    gl.uniform3fv(u.cold, shade);
+    gl.uniform1f(
+      u.angle,
+      routeValue(slope, 'slope') + 0.11 * pitch + 0.025 * Math.sin(time * 0.28) + flight.fly * 0.78,
+    );
+    gl.uniform1f(u.incline, routeValue(tilt, 'tilt') + 0.11 * pitch + 0.18 * flight.fly);
     variant += (index - variant) * a;
     gl.uniform1f(u.phase, time);
-    gl.uniform1f(u.variant, variant);
-    gl.uniform2f(u.turn, yaw, pitch);
+    gl.uniform1f(u.variant, variant + (flight.world - variant) * flight.mix);
+    gl.uniform2f(u.turn, yaw + (flight.travel || 0) * 2.1, pitch + 0.32 * flight.fly);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (!gl.isContextLost()) {
       if (drag.hidden) {
@@ -370,6 +424,13 @@
     refresh();
   });
   document.addEventListener('visibilitychange', () => refresh());
+  flight.refresh = () => {
+    // A new scroll position must also repaint while automatic spin is paused.
+    if (active && !document.hidden) {
+      cancelAnimationFrame(frame);
+      draw(performance.now());
+    }
+  };
   setSpin(spin);
   reduce.addEventListener('change', () => setSpin(!reduce.matches));
   new IntersectionObserver(([e]) => {
