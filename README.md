@@ -1,24 +1,26 @@
-# Sweekar M. · From Bengaluru
+# Sweekar M. — Software Engineer
 
-[Visit my rooftop](https://sweekar-m-portfolio.vercel.app/)
+[Visit the portfolio](https://sweekar-m-portfolio.vercel.app/)
 
-A personal portfolio written in HTML, CSS and JavaScript. The view switches between daylight and moonlight. Each project opens a short account of how it works and links to its source.
+An interactive WebGL 2 portfolio with three planetary landscapes. Drag a planet or use the left and right arrow keys when the canvas has focus. Click, tap or press Space to pause or resume rotation. The two circular buttons switch worlds.
 
-## Run locally
+## Run and deploy
 
-Use Node.js 22 or later to check the scripts, links and assets and build the static site. No packages to install.
+Use Node.js 22 or later. There are no package dependencies.
 
 ```sh
 node build.mjs
 python3 -m http.server 8000 --directory dist
 ```
 
-Open <http://localhost:8000>. The GitHub integration builds the same directory on Vercel.
+Open http://localhost:8000. Vercel builds the same static directory on pushes to main. Browser tests run separately from the production build.
 
-## Editing
+## Project map
 
-- Edit the introduction, projects, timeline and contact information in `index.html`. Each project has a regular GitHub link and a template for its reading view.
-- `style.css` controls layout, typography, illustration crops and both colour palettes.
-- `sky.js` restores the saved sky before the page paints. `portfolio.js` handles interactions. `sound.js` plays an original eight-bar loop with Web Audio only after a visitor opts in.
-- `assets/art` contains the day and night views and a sheet of four spot illustrations created for this portfolio with generative AI.
-- Fraunces, DM Sans and Caveat are served locally. See [font licences](assets/type/LICENSES.txt).
+- `index.html` contains the three project stories, source links, experience and contact details.
+- `orbit.js` uses a seeded noise texture, ray–sphere intersections and a tilted orbital plane to render the planets. The animation pauses offscreen and honours reduced motion.
+- `assets/world*.webp` are static renders of the same shader used for project images and browsers without WebGL 2.
+- `portfolio.js` handles navigation, project dialogs, pointer tilt, the Bengaluru clock and email copying.
+- `style.css` defines the responsive layout. Local DM Sans fonts are covered by the [font licences](assets/type/LICENSES.txt).
+
+Check that all three project links work with and without JavaScript, the mobile menu closes on Escape, and the worlds still switch with WebGL disabled.

@@ -1,27 +1,6 @@
 'use strict';
 
-const get = selector => document.querySelector(selector);
-const light = get('#light');
-const root = document.documentElement;
-const keepsake = get('#keepsake');
-
-function setSky(night) {
-  root.dataset.sky = night ? 'night' : 'day';
-  const label = night ? 'Switch to daylight' : 'Switch to night';
-  light.setAttribute('aria-label', label);
-  light.title = label;
-  keepsake.href = night ? 'assets/art/moonlight.webp' : 'assets/art/rooftop.webp';
-  keepsake.download = night ? 'Bengaluru-by-night.webp' : 'Bengaluru-by-day.webp';
-  get('meta[name="theme-color"]').content = getComputedStyle(root).getPropertyValue('--sky').trim();
-}
-
-setSky(root.dataset.sky === 'night');
-light.hidden = false;
-light.addEventListener('click', () => {
-  setSky(root.dataset.sky !== 'night');
-  try { localStorage.setItem('sweekar-sky', root.dataset.sky); } catch { /* Storage is optional. */ }
-});
-
+const get = (selector) => document.querySelector(selector);
 const toggle = get('.menu-toggle');
 const menu = get('#menu');
 const narrow = window.matchMedia('(max-width: 820px)');
@@ -40,13 +19,13 @@ function updateLayout() {
 }
 
 toggle.addEventListener('click', () => setMenu(toggle.getAttribute('aria-expanded') !== 'true'));
-document.addEventListener('click', event => {
+document.addEventListener('click', (event) => {
   if (!toggle.contains(event.target)) setMenu(false);
 });
-document.addEventListener('focusin', event => {
+document.addEventListener('focusin', (event) => {
   if (!toggle.contains(event.target) && !menu.contains(event.target)) setMenu(false);
 });
-document.addEventListener('keydown', event => {
+document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
     setMenu(false);
     toggle.focus();
@@ -63,7 +42,10 @@ let opener;
 function readProject(index) {
   current = index;
   const project = projects[current];
-  get('#story-art').replaceChildren(project.querySelector('.illustration').cloneNode(true));
+  const art = project.querySelector('.illustration').cloneNode(true);
+  art.removeAttribute('style');
+  get('#story-art').replaceChildren(art);
+  story.style.setProperty('--accent', getComputedStyle(project).getPropertyValue('--accent'));
   get('#story-title').textContent = project.querySelector('h3').textContent.trim();
   get('#story-body').replaceChildren(project.nextElementSibling.content.cloneNode(true));
   get('#repo-link').href = project.href;
@@ -76,7 +58,7 @@ function readProject(index) {
 if (typeof story.showModal === 'function') {
   projects.forEach((project, index) => {
     project.setAttribute('aria-haspopup', 'dialog');
-    project.addEventListener('click', event => {
+    project.addEventListener('click', (event) => {
       if (event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
       event.preventDefault();
       opener = project;
@@ -85,7 +67,7 @@ if (typeof story.showModal === 'function') {
   });
   get('#next').addEventListener('click', () => readProject((current + 1) % projects.length));
   get('.close').addEventListener('click', () => story.close());
-  story.addEventListener('click', event => {
+  story.addEventListener('click', (event) => {
     if (event.target === story) story.close();
   });
   story.addEventListener('close', () => opener?.focus({ preventScroll: true }));
@@ -93,7 +75,10 @@ if (typeof story.showModal === 'function') {
 
 const clock = get('#clock');
 const time = new Intl.DateTimeFormat('en-IN', {
-  timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true
+  timeZone: 'Asia/Kolkata',
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true,
 });
 const year = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', year: 'numeric' });
 function tick() {
@@ -123,5 +108,23 @@ copy.addEventListener('click', async () => {
     copied.textContent = 'Email selected. Use Copy to save it.';
   }
   clearTimeout(noticeTimer);
-  noticeTimer = setTimeout(() => { copied.textContent = ''; }, 3200);
+  noticeTimer = setTimeout(() => {
+    copied.textContent = '';
+  }, 3200);
+});
+
+// Tilt the artwork under a mouse without moving the text or the hit target.
+const tiltEnabled = matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)');
+projects.forEach((project) => {
+  const art = project.querySelector('.illustration');
+  project.addEventListener('pointermove', (event) => {
+    if (!tiltEnabled.matches) return;
+    const box = project.getBoundingClientRect();
+    art.style.setProperty('--tiltX', (0.5 - (event.clientY - box.top) / box.height) * 12 + 'deg');
+    art.style.setProperty('--tiltY', ((event.clientX - box.left) / box.width - 0.5) * 15 + 'deg');
+  });
+  project.addEventListener('pointerleave', () => {
+    art.style.removeProperty('--tiltX');
+    art.style.removeProperty('--tiltY');
+  });
 });
