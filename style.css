@@ -927,7 +927,11 @@ dialog::backdrop {
   position: absolute;
   inset: 0;
   background: no-repeat center / min(100vw, 160svh) auto;
-  mask-image: radial-gradient(ellipse min(50vw, 80svh) min(31.25vw, 50svh) at center, black 65%, transparent);
+  mask-image: radial-gradient(
+    ellipse min(50vw, 80svh) min(31.25vw, 50svh) at center,
+    black 65%,
+    transparent
+  );
 }
 .travelling #home:after {
   position: fixed;
@@ -1264,6 +1268,40 @@ dialog::backdrop {
   }
 }
 @media (min-width: 741px) and (min-aspect-ratio: 2/1) {
-  .travelling .project h3 { font-size: 11svh; }
-  .travelling .project p { font-size: 3svh; }
+  .travelling .project h3 {
+    font-size: 11svh;
+  }
+  .travelling .project p {
+    font-size: 3svh;
+  }
+}
+
+/* Stars are cached at rest. Only the planet needs a live GPU surface. */
+#universe {
+  overflow: hidden;
+}
+#universe canvas {
+  inset: 0 auto auto 0;
+  transform-origin: center;
+  will-change: transform;
+}
+.sky-cache,
+.dust-cache {
+  display: none;
+  position: absolute;
+  inset: -8%;
+  background: center / cover no-repeat;
+  pointer-events: none;
+}
+.live .sky-cache {
+  display: block;
+  background-image: url('assets/sky.webp');
+}
+.travelling .live .dust-cache {
+  display: block;
+  background-image: url('assets/dust.webp');
+  mix-blend-mode: screen;
+}
+.travelling .project {
+  will-change: transform, opacity;
 }

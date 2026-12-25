@@ -21,7 +21,7 @@
     controls.querySelector('b').textContent = '0' + (index + 1);
     controls.style.setProperty('--progress', (100 * (index + 1)) / 3 + '%');
     flight.manual = index;
-    flight.update();
+    if (!stage.classList.contains('live')) flight.update();
     refresh(true);
   }
   controls.hidden = false;
@@ -35,7 +35,7 @@
     refresh = () => {};
   }
   const gl = canvas.getContext('webgl2', {
-    alpha: false,
+    alpha: true,
     antialias: false,
     depth: false,
     powerPreference: 'low-power',
@@ -59,7 +59,8 @@
     for (let k = 0; k < 2; k++) {
       sum.fill(0);
       for (let n = 8, amp = 0.54; n <= N; n *= 2, amp *= 0.6) {
-        const values = Float32Array.from({ length: n * n }, () => random() - 0.5);
+        const values = new Float32Array(n * n);
+        for (let i = 0; i < values.length; i++) values[i] = random() - 0.5;
         for (let y = 0; y < N; y++) {
           const v = (y * n) / N,
             a = (v | 0) * n,
@@ -86,8 +87,8 @@
     const tex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   }
 
   const vertex = `#version 300 es
@@ -99,8 +100,7 @@
   precision highp float;
   uniform sampler2D field;
   uniform vec2 center,turn;
-  uniform vec3 skyFrame;
-  uniform float distanceFlown, warp, framing;
+  uniform float distanceFlown, framing, roll;
   uniform float radius,angle,incline,phase,variant;
   uniform vec3 hot,cold;
   out vec4 outputColor;
@@ -108,36 +108,6 @@
   float sat(float x){return clamp(x,0.,1.);}
   vec4 tex(vec2 p){return textureLod(field,p,0.);}
   float grain(vec2 p){return tex(p/512.).b;}
-  float stars(vec2 p,float freq,float threshold){
-    vec2 g=p*freq;
-    vec4 h=tex((floor(g)+.5)/512.);
-    float d=length(fract(g)-.2-.6*h.rg);
-    float k=sat((h.a-threshold)/(1.-threshold));
-    return k*k*(.85*exp(-d*d*295.)+.14*exp(-d*10.));
-  }
-  // Two layers of fine dust stream past at different depths in transit.
-  float streak(vec2 p, float speed){
-    float d=length(p);
-    float ray=floor(atan(p.y,p.x)*120.);
-    vec2 data=tex(vec2((ray+.5)/512.,.37)).ba;
-    float line=abs(fract(atan(p.y,p.x)*120.)-.5);
-    float trail=fract(2.*data.x-distanceFlown*speed+d*.38);
-    return pow(sat(data.y+.17),7.)*exp(-line*16.-trail*10.)*smoothstep(.5,2.7,d);
-  }
-  vec3 sky(vec2 p){
-    vec2 q=rot(-.52)*p;
-    vec2 v=tex(q*.18+.4).rg;
-    vec4 s=tex(q*vec2(.28,.59)+.18*v);
-    float fog=pow(sat(.19+.65*s.r+.27*tex(q*1.3+.35*v).g),3.);
-    float belt=exp(-1.25*abs(q.y+.14+(v.x-.5)*1.6));
-    vec3 cloud=mix(cold,hot,.68*smoothstep(-.55,1.,q.y));
-    vec3 col=vec3(.013,.015,.025)+cloud*fog*(.09+.28*belt);
-    vec2 drift=vec2(.34,-.50)*distanceFlown;
-    float points=stars(p+drift,14.,.51)+stars(p+5.+.35*drift,31.,.66)*.57+stars(p+.14*drift,47.,.56)*.24;
-    if(warp>.001) col+=(hot+.6)*warp*(streak(p,1.26)+.7*streak(p*1.5,.79));
-    col+=points*(.85+.36*cloud)*(.63+belt*.55);
-    return col;
-  }
   // Orthographic ray/sphere hit and spherical coordinates in the rotating frame.
   vec3 surface(vec3 n,vec3 light,float seed,float moon){
     vec3 local=n;
@@ -211,16 +181,18 @@
     return col*(1.-sat(thickness*.82)*fade)+reflected*fade;
   }
   void main(){
-    vec2 p=(gl_FragCoord.xy-center)/radius;
+    vec2 uv=(gl_FragCoord.xy-center)/radius;
+    vec2 p=rot(roll)*uv;
+    float opacity=0.;
     vec3 light=normalize(vec3(-.72,.7,-.26));
     vec2 dawn=normalize(light.xy);
     float r=length(p),height=sqrt(max(0.,1.-r*r));
     float side=sat(dot(p,dawn)/max(.0001,r));
     vec3 col;
     if(r<1.){
-      col=surface(vec3(p,height),light,0.,0.);
+      col=surface(vec3(p,height),light,0.,0.);opacity=1.;
     }else{
-      col=sky((gl_FragCoord.xy-skyFrame.xy)/skyFrame.z+.055*turn.y);
+      col=vec3(0.);
       col+=hot*(.022+pow(side,4.))*(.39*exp(-3.8*(r-1.))+1.8*exp(-65.*(r-1.)));
       col+=cold*.17*exp(-12.*(r-1.));
     }
@@ -231,11 +203,15 @@
     col=satellite(col,p-moon,.098,light);
     col=disc(col,p,r<1.?height:-8.,light);
     col=satellite(col,p-rot(-distanceFlown*2.3)*vec2(-1.16,-.91),.145,light);
-    col+=.014*(grain(gl_FragCoord.xy)-.5);
+    // Feather only the very outer dust. Premultiplied alpha keeps
+    // the luminous ring over the separate, cached star layer.
+    float fade=1.-smoothstep(.89,1.,max(abs(uv.x)/2.65,abs(uv.y)/1.82));
+    opacity=max(opacity,sat(max(max(col.r,col.g),col.b)*1.35));
+    col+=.014*(grain(gl_FragCoord.xy)-.5)*opacity;
     // Dim only the far edge of the rings where they move under the type.
     float curtain=smoothstep(.97,1.44,abs(p.x));
     col*=1.-.8*curtain*framing;
-    outputColor=vec4(col,1.);
+    outputColor=vec4(col,opacity)*fade;
   }`;
 
   function shader(type, code) {
@@ -260,9 +236,9 @@
   const u = {};
   for (const name of [
     'center',
-    'skyFrame',
+    'roll',
     'distanceFlown',
-    'warp',
+
     'framing',
     'radius',
     'turn',
@@ -299,32 +275,97 @@
     tilt = palettes[0].tilt;
   const hot = palettes[0].hot.slice(),
     cold = palettes[0].cold.slice();
-  function resize() {
-    const w = stage.clientWidth,
-      h = stage.clientHeight;
-    const scale = Math.min(devicePixelRatio, 1.8, Math.sqrt(1750000 / (w * h)));
-    canvas.width = Math.round(w * scale);
-    canvas.height = Math.round(h * scale);
-    gl.viewport(0, 0, canvas.width, canvas.height);
-    refresh();
+  // Keep WebGL confined to the planet. The compositor moves its layer
+  // independently of how often the GPU can shade a new surface.
+  const sky = document.createElement('div');
+  sky.className = 'sky-cache';
+  const dust = document.createElement('div');
+  dust.className = 'dust-cache';
+  stage.prepend(sky, dust);
+  let w = 0,
+    h = 0,
+    r = 0,
+    small = false,
+    paintedRoll = 0,
+    paintedTravel = 0;
+  let budget = compact.matches ? 360000 : 890000;
+  const minPixels = compact.matches ? 155000 : 245000;
+  let busy = false,
+    settle = 0,
+    slowFrames = 0;
+  function resolution() {
+    const scale = Math.min(devicePixelRatio, 1.5, Math.sqrt(budget / (r * r * 5.3 * 3.64)));
+    const width = Math.round(5.3 * r * scale),
+      height = Math.round(3.64 * r * scale);
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+      gl.viewport(0, 0, width, height);
+    }
   }
-  function camera() {
-    const small = compact.matches;
-    const { width: w, height: h } = canvas;
-    const cx = small ? 0.5 : 0.749;
-    const cy = small ? 0.51 : 0.52;
-    const radius = small
+  function resize() {
+    w = stage.clientWidth;
+    h = stage.clientHeight;
+    if (!w || !h) return;
+    small = compact.matches;
+    busy = false;
+    r = small
       ? Math.min(w * 0.32, h * (flight.enabled ? 0.195 : 0.336))
       : Math.min(w * 0.197, h * 0.327);
-    const x = flight.enabled ? flight.x : cx;
-    const y = flight.enabled ? 1 - flight.y : cy;
-    const zoom = flight.enabled ? flight.zoom : 1;
-    gl.uniform2f(u.center, w * x, h * y);
-    gl.uniform1f(u.radius, radius * zoom);
-    gl.uniform3f(u.skyFrame, w * (cx + (x - cx) * 0.18), h * y, radius * (1 - 0.12 * flight.fly));
-    gl.uniform1f(u.distanceFlown, flight.travel || 0);
-    gl.uniform1f(u.warp, flight.fly * flight.fly);
+    canvas.style.width = r * 5.3 + 'px';
+    canvas.style.height = r * 3.64 + 'px';
+    resolution();
+    position();
+    refresh();
+  }
+  function roll() {
+    return routeValue(slope, 'slope') + 0.11 * pitch + 0.025 * Math.sin(time * 0.28);
+  }
+  function position() {
+    const moving = flight.enabled;
+    const x = moving ? flight.x : small ? 0.5 : 0.749;
+    const y = moving ? flight.y : small ? 0.49 : 0.48;
+    const zoom = moving ? flight.zoom : 1;
+    const travel = flight.travel || 0;
+    const turn = roll() + 0.78 * flight.fly;
+    canvas.style.transform =
+      'translate3d(' +
+      w * x +
+      'px,' +
+      h * y +
+      'px,0) translate(-50%,-50%) rotate(' +
+      -turn +
+      'rad) scale(' +
+      zoom +
+      ')';
+    sky.style.transform =
+      'translate3d(' +
+      (x - 0.5) * 10 +
+      '%,' +
+      (travel * 2 - 3) +
+      '%,0) scale(' +
+      (1 + 0.1 * flight.fly) +
+      ')';
+    dust.style.opacity = flight.fly * flight.fly;
+    dust.style.transform =
+      'translate3d(' +
+      (x - 0.5) * 60 +
+      '%,' +
+      (y - 0.5) * 65 +
+      '%,0) scale(' +
+      (0.84 + 0.22 * travel) +
+      ')';
+  }
+  function camera() {
+    const { width, height } = canvas;
+    paintedTravel = flight.travel || 0;
+    paintedRoll = roll();
+    gl.uniform2f(u.center, width / 2, height / 2);
+    gl.uniform1f(u.radius, width / 5.3);
+    gl.uniform1f(u.roll, paintedRoll);
+    gl.uniform1f(u.distanceFlown, paintedTravel);
     gl.uniform1f(u.framing, small ? 0 : flight.mix * (1 - flight.fly));
+    position();
   }
   function routeValue(start, prop, i) {
     const w = flight.world,
@@ -339,16 +380,31 @@
   const heat = new Float32Array(3),
     shade = new Float32Array(3);
   function draw(now) {
-    frame = 0;
     if (!active || document.hidden || gl.isContextLost() || (flight.enabled && flight.exit >= 1)) return;
-    const dt = Math.max(0, Math.min(0.07, (now - last) * 0.001));
+    const elapsed = now - last;
+    // Ignore long gaps caused by a paused tab. On constrained GPUs, cut
+    // pixel count before dropping animation frames.
+    if (last && elapsed < 600 && elapsed > 36 && !grab && (spin || busy) && !(busy && economical)) {
+      slowFrames++;
+      if (slowFrames >= 4) {
+        if (elapsed > 65) economical = true;
+        if (budget > minPixels) {
+          budget = Math.max(minPixels, Math.round(budget * 0.57));
+          resolution();
+        } else {
+          economical = true;
+        }
+        slowFrames = 0;
+      }
+    } else if (elapsed < 24) slowFrames = Math.max(0, slowFrames - 1);
+    const dt = last ? Math.max(0, Math.min(0.12, elapsed * 0.001)) : 0;
     if (spin && !grab) {
       time += dt;
-      yaw += dt * 0.047;
+      yaw += dt * 0.115;
     }
     last = now;
     const goal = palettes[index];
-    const a = reduce.matches ? 1 : Math.min(1, dt * 6);
+    const a = reduce.matches ? 1 : 1 - Math.exp(-dt * 14);
     transition += (1 - transition) * a;
     yaw += remainingTurn * a;
     remainingTurn *= 1 - a;
@@ -365,10 +421,7 @@
     }
     gl.uniform3fv(u.hot, heat);
     gl.uniform3fv(u.cold, shade);
-    gl.uniform1f(
-      u.angle,
-      routeValue(slope, 'slope') + 0.11 * pitch + 0.025 * Math.sin(time * 0.28) + flight.fly * 0.78,
-    );
+    gl.uniform1f(u.angle, paintedRoll);
     gl.uniform1f(u.incline, routeValue(tilt, 'tilt') + 0.11 * pitch + 0.18 * flight.fly);
     variant += (index - variant) * a;
     gl.uniform1f(u.phase, time);
@@ -383,19 +436,46 @@
       if ((spin && !grab) || transition < 0.999) frame = requestAnimationFrame(loop);
     }
   }
+  let economical = false,
+    dirty = true;
+  const story = document.querySelector('#story');
   function loop(t) {
-    if (t - last < 30) frame = requestAnimationFrame(loop);
-    else draw(t);
+    flight.flush();
+    frame = 0;
+    if (!active || document.hidden || story.open || gl.isContextLost() || !r) return;
+    // During a swipe on a slow device, move the cached layer every frame,
+    // shading only at intermediate waypoints and again when scrolling stops.
+    if (
+      busy &&
+      economical &&
+      !grab &&
+      !drag.hidden &&
+      transition >= 0.999 &&
+      Math.abs((flight.travel || 0) - paintedTravel) < 0.33
+    )
+      return;
+    if (!dirty && !grab && transition >= 0.999 && t - last < 30) {
+      frame = requestAnimationFrame(loop);
+      return;
+    }
+    dirty = false;
+    draw(t);
   }
   refresh = (change = false) => {
     if (change) {
+      busy = false;
       transition = 0;
       remainingTurn = 1.3;
     }
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(draw);
+    dirty = true;
+    if (!frame) frame = requestAnimationFrame(loop);
   };
+  story.addEventListener('close', () => {
+    last = 0;
+    refresh();
+  });
   canvas.addEventListener('pointerdown', (e) => {
+    busy = false;
     if (!e.isPrimary || e.button !== 0) return;
     canvas.setPointerCapture(e.pointerId);
     grab = { x: e.clientX, y: e.clientY, yaw, pitch };
@@ -424,12 +504,19 @@
     refresh();
   });
   document.addEventListener('visibilitychange', () => refresh());
-  flight.refresh = () => {
-    // A new scroll position must also repaint while automatic spin is paused.
-    if (active && !document.hidden) {
-      cancelAnimationFrame(frame);
-      draw(performance.now());
+  flight.refresh = (scrolling = false) => {
+    if (!r) return;
+    position();
+    if (scrolling) {
+      busy = true;
+      clearTimeout(settle);
+      settle = setTimeout(() => {
+        busy = false;
+        last = performance.now() - 16;
+        refresh();
+      }, 100);
     }
+    refresh();
   };
   setSpin(spin);
   reduce.addEventListener('change', () => setSpin(!reduce.matches));

@@ -16,7 +16,13 @@ const flight = (() => {
   const entries = [...work.querySelectorAll('article')];
   const hud = hero.querySelector('.hud');
   const headings = work.querySelector('.section-head');
+  // Sample the small SVG once. Reading SVG geometry after changing
+  // styles used to force a synchronous layout on each scroll event.
   const pathLength = trail.getTotalLength();
+  const points = Array.from({ length: 201 }, (_, i) => trail.getPointAtLength((i * pathLength) / 200));
+  const accents = entries.map((el) => getComputedStyle(el).getPropertyValue('--accent'));
+  let lastT = -1,
+    previousY = -1;
   const enabled = matchMedia('(prefers-reduced-motion: no-preference) and (min-height: 570px)');
   const compact = matchMedia('(max-width:740px),(max-aspect-ratio:9/10)');
   const clamp = (n) => Math.max(0, Math.min(1, n));
@@ -38,9 +44,16 @@ const flight = (() => {
   });
   function navigate(progress) {
     const t = clamp((progress - 1) / 2);
-    const point = trail.getPointAtLength(t * pathLength);
-    const next = trail.getPointAtLength(Math.min(1, t + 0.003) * pathLength);
-    const angle = (Math.atan2(next.y - point.y, next.x - point.x) * 180) / Math.PI;
+    if (t === lastT) return;
+    lastT = t;
+    const sample = Math.min(199, Math.floor(t * 200));
+    const start = points[sample],
+      next = points[sample + 1];
+    const point = {
+      x: blend(start.x, next.x, t * 200 - sample),
+      y: blend(start.y, next.y, t * 200 - sample),
+    };
+    const angle = (Math.atan2(next.y - start.y, next.x - start.x) * 180) / Math.PI;
     craft.setAttribute('transform', 'translate(' + point.x + ' ' + point.y + ') rotate(' + angle + ')');
     trail.style.strokeDashoffset = 1 - t;
     const nearest = Math.round(2 * t);
@@ -50,22 +63,22 @@ const flight = (() => {
         if (i === nearest) link.setAttribute('aria-current', 'location');
         else link.removeAttribute('aria-current');
       });
-      headings.style.setProperty(
-        '--accent',
-        getComputedStyle(entries[current]).getPropertyValue('--accent'),
-      );
+      headings.style.setProperty('--accent', accents[current]);
     }
   }
   function update() {
+    if (queued) cancelAnimationFrame(queued);
     queued = 0;
     if (!state.enabled) return;
     const y = Math.max(0, scrollY);
+    const scrolling = previousY >= 0 && previousY !== y;
+    previousY = y;
     let segment = 0;
     while (segment < 3 && y >= offsets[segment + 1]) segment++;
     const fraction = clamp((y - offsets[segment]) / (offsets[segment + 1] - offsets[segment]));
     const p = segment + fraction;
-    // Leave a reading window on both sides of each camera move.
-    const t = ease((fraction - 0.13) / 0.74);
+    // Respond to the first pixel of a swipe without losing the soft arrival.
+    const t = blend(fraction, ease(fraction), 0.68);
     const fly = Math.sin(Math.PI * t);
     const exit = ease(p - 3);
     const small = compact.matches;
@@ -122,7 +135,7 @@ const flight = (() => {
     about.style.setProperty('--reveal', reveal);
     const rise = clamp((y + height - bottom) / Math.max(1, end + height - bottom));
     contact.style.setProperty('--rise', ease(rise));
-    state.refresh();
+    state.refresh(scrolling);
   }
   function measure() {
     state.enabled = enabled.matches;
@@ -155,12 +168,17 @@ const flight = (() => {
       article.scrollIntoView({ block: 'start', behavior: 'instant' });
   });
   window.addEventListener('scroll', queue, { passive: true });
-  window.addEventListener('resize', measure);
+  // Mobile browser toolbars change innerHeight repeatedly while scrolling.
+  // ResizeObserver already tracks real changes to the svh section heights.
+  compact.addEventListener('change', measure);
   window.addEventListener('pageshow', measure);
   enabled.addEventListener('change', measure);
   new ResizeObserver(measure).observe(main);
   document.fonts.ready.then(measure);
   state.update = queue;
+  state.flush = () => {
+    if (queued) update();
+  };
   measure();
   return state;
 })();
